@@ -86,7 +86,9 @@ function addMessage(sender, text, save = true) {
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
     
     if (save) {
-        chatHistory.push({ sender, text });
+       if (chatHistory.length > 100) {
+  chatHistory.shift();
+}
         localStorage.setItem("chatHistory", JSON.stringify(chatHistory));
     }
 }
@@ -117,11 +119,18 @@ function getReply(text) {
     if (msg.includes("quien eres") || msg.includes("tu nombre")) return "Soy B.C (Black Chat), la IA central del Proyecto Black 9.0.";
 
     // No sabe la respuesta -> Activar aprendizaje
-    isTeaching = true;
-    lastUnknownWord = msg;
-    return `Mi base de datos no contiene información sobre "${text}". ¿Qué debería responder en el futuro?`;
+if (msg.startsWith("enseñar:")) {
+   isTeaching = true;
+   lastUnknownWord = extraerConcepto(msg);
+   return "Define la respuesta.";
 }
-
+}
+function normalizar(texto) {
+  return texto
+    .toLowerCase()
+    .replace(/[^\w\s]/g, "")
+    .trim();
+}
 function handleSend() {
     const text = userInput.value.trim();
     if (!text) return;
