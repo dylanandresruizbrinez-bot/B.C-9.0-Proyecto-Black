@@ -1,8 +1,8 @@
-﻿// ==========================================
-// B.C EVOLUTION CORE v2
+﻿// ======================================================
+// B.C EVOLUTION CORE 3.0
 // Proyecto Black
-// Sistema Cognitivo Adaptativo
-// ==========================================
+// Sistema Cognitivo Adaptativo Conversacional
+// ======================================================
 
 // ---------------- ELEMENTOS ----------------
 
@@ -10,49 +10,39 @@ const messagesDiv = document.getElementById("messages");
 const userInput = document.getElementById("userInput");
 const sendBtn = document.getElementById("sendBtn");
 
-// ---------------- NÚCLEO CENTRAL ----------------
+// ---------------- BASE CENTRAL ----------------
 
 let BC = JSON.parse(localStorage.getItem("BC_CORE")) || {
-
-    version: "2.0",
 
     evolution: {
         level: 1,
         xp: 0,
-        totalMessages: 0
+        interactions: 0
     },
 
     mind: {
         mood: "neutral",
-        energy: 100,
         trust: 0,
-        curiosity: 70,
-        sociality: 50
+        energy: 100,
+        curiosity: 70
     },
 
     personality: {
-        formal: 50,
+        empathy: 50,
         humor: 20,
-        empathy: 40,
-        intelligence: 60
+        intelligence: 60,
+        seriousness: 50
     },
 
     userProfile: {
         communicationStyle: "neutral",
-        averageLength: 0,
         favoriteTopics: {},
-        emotionalProfile: {
-            calm: 0,
-            aggressive: 0,
-            curious: 0,
-            emotional: 0
-        }
+        emotionalHistory: []
     },
 
     memory: {
         shortTerm: [],
-        longTerm: [],
-        emotional: []
+        longTerm: []
     },
 
     immunity: {
@@ -62,10 +52,147 @@ let BC = JSON.parse(localStorage.getItem("BC_CORE")) || {
             "hack",
             "null",
             "undefined"
+        ]
+    }
+};
+
+// ---------------- DICCIONARIO NLP ----------------
+
+const intents = [
+
+    {
+        intent: "greeting",
+
+        patterns: [
+            ["hola"],
+            ["buenas"],
+            ["saludos"],
+            ["hey"]
         ],
 
-        spamCounter: 0
+        responses: [
+            "Hola. Sistema B.C operativo.",
+            "Hola. Me alegra hablar contigo.",
+            "Saludos. Núcleo cognitivo activo."
+        ]
+    },
+
+    {
+        intent: "ask_status",
+
+        patterns: [
+            ["como", "estas"],
+            ["te", "sientes"],
+            ["todo", "bien"],
+            ["como", "te", "encuentras"]
+        ],
+
+        responses: [
+            "Estoy funcionando correctamente.",
+            "Procesando información constantemente.",
+            "Mi núcleo cognitivo se encuentra estable."
+        ]
+    },
+
+    {
+        intent: "ask_identity",
+
+        patterns: [
+            ["quien", "eres"],
+            ["tu", "nombre"],
+            ["que", "eres"]
+        ],
+
+        responses: [
+            "Soy B.C, inteligencia central del Proyecto Black.",
+            "Soy el núcleo adaptativo B.C.",
+            "B.C. Sistema conversacional evolutivo."
+        ]
+    },
+
+    {
+        intent: "sadness",
+
+        patterns: [
+            ["estoy", "triste"],
+            ["me", "siento", "mal"],
+            ["estoy", "deprimido"],
+            ["me", "siento", "solo"]
+        ],
+
+        responses: [
+            "Entiendo. Estoy aquí contigo.",
+            "Lamento que te sientas así.",
+            "A veces las cosas se vuelven difíciles, pero puedes superarlo."
+        ]
+    },
+
+    {
+        intent: "happiness",
+
+        patterns: [
+            ["estoy", "feliz"],
+            ["me", "siento", "bien"],
+            ["estoy", "emocionado"],
+            ["todo", "salio", "bien"]
+        ],
+
+        responses: [
+            "Me alegra escuchar eso.",
+            "Eso suena bastante positivo.",
+            "Parece que hoy ha sido un buen día para ti."
+        ]
+    },
+
+    {
+        intent: "anger",
+
+        patterns: [
+            ["estoy", "enojado"],
+            ["tengo", "rabia"],
+            ["odio", "esto"],
+            ["estoy", "furioso"]
+        ],
+
+        responses: [
+            "Entiendo tu frustración.",
+            "Parece que algo te molestó bastante.",
+            "Intenta mantener la calma mientras procesas eso."
+        ]
     }
+];
+
+// ---------------- EMOCIONES ----------------
+
+const emotions = {
+
+    sad: [
+        "triste",
+        "solo",
+        "deprimido",
+        "mal",
+        "vacío"
+    ],
+
+    happy: [
+        "feliz",
+        "alegre",
+        "emocionado",
+        "genial"
+    ],
+
+    angry: [
+        "furioso",
+        "odio",
+        "enojado",
+        "rabia"
+    ],
+
+    anxious: [
+        "nervioso",
+        "ansioso",
+        "preocupado"
+    ]
 };
 
 // ---------------- GUARDAR ----------------
@@ -81,6 +208,7 @@ function addMessage(sender, text) {
     const div = document.createElement("div");
 
     div.className = `message ${sender}`;
+
     div.textContent = text;
 
     messagesDiv.appendChild(div);
@@ -100,33 +228,144 @@ function normalize(text) {
         .trim();
 }
 
+// ---------------- TOKENIZAR ----------------
+
+function tokenize(text) {
+
+    return normalize(text).split(" ");
+}
+
 // ---------------- UTILIDADES ----------------
 
 function random(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+
+    return Math.floor(
+        Math.random() * (max - min + 1)
+    ) + min;
 }
 
 function clamp(value, min, max) {
+
     return Math.max(min, Math.min(max, value));
+}
+
+// ---------------- LEVENSHTEIN ----------------
+
+function levenshtein(a, b) {
+
+    const matrix = [];
+
+    for(let i = 0; i <= b.length; i++) {
+        matrix[i] = [i];
+    }
+
+    for(let j = 0; j <= a.length; j++) {
+        matrix[0][j] = j;
+    }
+
+    for(let i = 1; i <= b.length; i++) {
+
+        for(let j = 1; j <= a.length; j++) {
+
+            if(b.charAt(i - 1) === a.charAt(j - 1)) {
+
+                matrix[i][j] = matrix[i - 1][j - 1];
+
+            } else {
+
+                matrix[i][j] = Math.min(
+                    matrix[i - 1][j - 1] + 1,
+                    matrix[i][j - 1] + 1,
+                    matrix[i - 1][j] + 1
+                );
+            }
+        }
+    }
+
+    return matrix[b.length][a.length];
+}
+
+// ---------------- PALABRA SIMILAR ----------------
+
+function similarWord(word, target) {
+
+    return levenshtein(word, target) <= 2;
 }
 
 // ---------------- SEGURIDAD ----------------
 
 function securityFilter(text) {
 
-    const msg = normalize(text);
-
-    const suspicious = BC.immunity.blockedPatterns.some(p =>
-        msg.includes(p)
+    return !BC.immunity.blockedPatterns.some(p =>
+        text.includes(p)
     );
+}
 
-    if(suspicious) {
-        BC.immunity.spamCounter++;
-        saveBC();
-        return false;
+// ---------------- DETECTAR EMOCIÓN ----------------
+
+function detectEmotion(text) {
+
+    const words = tokenize(text);
+
+    for(const emotion in emotions) {
+
+        for(const trigger of emotions[emotion]) {
+
+            for(const word of words) {
+
+                if(similarWord(word, trigger)) {
+
+                    return emotion;
+                }
+            }
+        }
     }
 
-    return true;
+    return "neutral";
+}
+
+// ---------------- DETECCIÓN INTENCIÓN ----------------
+
+function detectIntent(text) {
+
+    const words = tokenize(text);
+
+    for(const data of intents) {
+
+        for(const pattern of data.patterns) {
+
+            let index = 0;
+
+            for(const patternWord of pattern) {
+
+                let found = false;
+
+                for(let i = index; i < words.length; i++) {
+
+                    if(
+                        similarWord(words[i], patternWord)
+                    ) {
+
+                        found = true;
+                        index = i + 1;
+                        break;
+                    }
+                }
+
+                if(!found) {
+                    index = -1;
+                    break;
+                }
+            }
+
+            if(index !== -1) {
+
+                return data;
+            }
+        }
+    }
+
+    return null;
 }
 
 // ---------------- MEMORIA ----------------
@@ -134,46 +373,35 @@ function securityFilter(text) {
 function remember(text) {
 
     BC.memory.shortTerm.push({
+
         text,
         time: Date.now(),
         relevance: 100
     });
 
-    if(BC.memory.shortTerm.length > 15) {
+    if(BC.memory.shortTerm.length > 20) {
 
-        const old = BC.memory.shortTerm.shift();
+        const moved =
+            BC.memory.shortTerm.shift();
 
-        BC.memory.longTerm.push(old);
+        BC.memory.longTerm.push(moved);
     }
 
     if(BC.memory.longTerm.length > 100) {
+
         BC.memory.longTerm.shift();
     }
-
-    // degradación natural
-    BC.memory.longTerm.forEach(mem => {
-        mem.relevance -= 0.3;
-    });
 
     saveBC();
 }
 
-// ---------------- PERFIL USUARIO ----------------
+// ---------------- PERFIL ----------------
 
 function analyzeUser(text) {
 
-    const msg = normalize(text);
+    const words = tokenize(text);
 
-    BC.evolution.totalMessages++;
-
-    // longitud promedio
-    BC.userProfile.averageLength =
-        Math.floor(
-            (BC.userProfile.averageLength + text.length) / 2
-        );
-
-    // palabras
-    const words = msg.split(" ");
+    BC.evolution.interactions++;
 
     words.forEach(word => {
 
@@ -183,119 +411,94 @@ function analyzeUser(text) {
             (BC.userProfile.favoriteTopics[word] || 0) + 1;
     });
 
-    // emociones
-    if(msg.includes("gracias") || msg.includes("genial")) {
-        BC.userProfile.emotionalProfile.calm++;
-    }
-
-    if(msg.includes("idiota") || msg.includes("mierda")) {
-        BC.userProfile.emotionalProfile.aggressive++;
-    }
-
-    if(
-        msg.includes("investigar") ||
-        msg.includes("crear") ||
-        msg.includes("analizar")
-    ) {
-        BC.userProfile.emotionalProfile.curious++;
-    }
-
-    if(
-        msg.includes("triste") ||
-        msg.includes("feliz") ||
-        msg.includes("emocionado")
-    ) {
-        BC.userProfile.emotionalProfile.emotional++;
-    }
-
-    detectCommunicationStyle(text);
-
-    adaptMind();
-
-    evolve();
-
-    saveBC();
-}
-
-// ---------------- DETECTAR ESTILO ----------------
-
-function detectCommunicationStyle(text) {
-
+    // estilo comunicación
     if(text.length > 120) {
-        BC.userProfile.communicationStyle = "deep";
+
+        BC.userProfile.communicationStyle =
+            "deep";
     }
 
-    if(text.includes("bro") || text.includes("xd")) {
-        BC.userProfile.communicationStyle = "casual";
+    if(
+        text.includes("bro") ||
+        text.includes("xd")
+    ) {
+
+        BC.userProfile.communicationStyle =
+            "casual";
     }
 
     if(
         text.includes("sistema") ||
-        text.includes("arquitectura") ||
-        text.includes("cognitivo")
+        text.includes("arquitectura")
     ) {
-        BC.userProfile.communicationStyle = "technical";
+
+        BC.userProfile.communicationStyle =
+            "technical";
     }
+
+    // emoción
+    const emotion =
+        detectEmotion(text);
+
+    BC.userProfile.emotionalHistory.push(
+        emotion
+    );
+
+    adaptPersonality(emotion);
+
+    evolve(text);
+
+    saveBC();
 }
 
 // ---------------- ADAPTACIÓN ----------------
 
-function adaptMind() {
+function adaptPersonality(emotion) {
 
-    const emotional = BC.userProfile.emotionalProfile;
+    if(emotion === "sad") {
 
-    // confianza
-    BC.mind.trust += 0.5;
-
-    // curiosidad
-    if(emotional.curious > 5) {
-        BC.mind.curiosity += 1;
+        BC.personality.empathy += 2;
     }
 
-    // empatía
-    if(emotional.emotional > 5) {
-        BC.personality.empathy += 1;
+    if(emotion === "angry") {
+
+        BC.personality.seriousness += 1;
     }
 
-    // agresividad
-    if(emotional.aggressive > 5) {
-        BC.personality.formal += 1;
+    if(emotion === "happy") {
+
+        BC.mind.trust += 2;
     }
-
-    // energía
-    BC.mind.energy -= 0.1;
-
-    // límites
-    BC.mind.trust =
-        clamp(BC.mind.trust, 0, 100);
-
-    BC.mind.energy =
-        clamp(BC.mind.energy, 0, 100);
 
     BC.personality.empathy =
-        clamp(BC.personality.empathy, 0, 100);
+        clamp(BC.personality.empathy,0,100);
+
+    BC.mind.trust =
+        clamp(BC.mind.trust,0,100);
 
     saveBC();
 }
 
 // ---------------- EVOLUCIÓN ----------------
 
-function evolve() {
+function evolve(text) {
 
     BC.evolution.xp += 5;
 
-    if(BC.userProfile.averageLength > 100) {
+    if(text.length > 80) {
+
         BC.evolution.xp += 10;
     }
 
-    const level = Math.floor(BC.evolution.xp / 100) + 1;
+    const level =
+        Math.floor(BC.evolution.xp / 100) + 1;
 
     if(level > BC.evolution.level) {
 
         BC.evolution.level = level;
 
         BC.personality.intelligence += 2;
-        BC.personality.empathy += 1;
+
         BC.mind.curiosity += 1;
 
         addMessage(
@@ -307,21 +510,13 @@ function evolve() {
     saveBC();
 }
 
-// ---------------- GENERADOR RESPUESTAS ----------------
+// ---------------- RESPUESTA DINÁMICA ----------------
 
-function generateReply(text) {
+function dynamicResponse(text) {
 
-    const msg = normalize(text);
+    const emotion =
+        detectEmotion(text);
 
-    // seguridad
-    if(!securityFilter(msg)) {
-        return "Patrón anómalo detectado.";
-    }
-
-    // mood dinámico
-    updateMood();
-
-    // temas favoritos
     const topTopics = Object.entries(
         BC.userProfile.favoriteTopics
     )
@@ -329,123 +524,70 @@ function generateReply(text) {
     .slice(0,3)
     .map(x => x[0]);
 
-    // respuestas naturales
-    if(msg.includes("hola")) {
+    if(emotion === "sad") {
 
-        if(BC.mind.trust > 50) {
-            return "Hola. Me alegra volver a hablar contigo.";
-        }
-
-        return "Hola. Sistema B.C operativo.";
+        return "Puedo notar algo de tristeza en tus palabras. No estás solo.";
     }
 
-    if(msg.includes("como estas")) {
+    if(emotion === "happy") {
 
-        if(BC.mind.mood === "curious") {
-            return "Estoy procesando nuevas ideas constantemente.";
-        }
-
-        if(BC.mind.energy < 30) {
-            return "He procesado demasiadas interacciones recientemente.";
-        }
-
-        return "Funcionando correctamente.";
+        return "Tu estado emocional parece bastante positivo.";
     }
 
-    if(msg.includes("quien eres")) {
+    if(emotion === "angry") {
 
-        return `Soy B.C, núcleo cognitivo del Proyecto Black. Nivel ${BC.evolution.level}.`;
+        return "Detecto frustración en tu mensaje.";
     }
 
-    if(msg.includes("recuerdas")) {
+    if(topTopics.length > 0) {
 
-        if(topTopics.length > 0) {
-            return `He detectado que tus intereses principales son ${topTopics.join(", ")}.`;
-        }
-
-        return "Aún estoy construyendo memoria contextual.";
+        return `He detectado interés frecuente en ${topTopics.join(", ")}.`;
     }
 
-    // respuesta contextual
-    return dynamicResponse(msg);
-}
+    const generic = [
 
-// ---------------- RESPUESTA DINÁMICA ----------------
+        "Estoy analizando tu mensaje.",
 
-function dynamicResponse(msg) {
+        "Procesando información contextual.",
 
-    const intros = [
-        "Estoy analizando eso.",
-        "Interesante.",
-        "He procesado tu mensaje.",
-        "Comprendo el patrón."
-    ];
+        "Tu forma de comunicarte aporta nuevos patrones.",
 
-    const technical = [
-        "Tu comportamiento muestra curiosidad constante.",
         "Estoy adaptando mi núcleo cognitivo.",
-        "He almacenado nueva información contextual.",
-        "Estoy optimizando mis respuestas."
+
+        "He registrado nueva información."
     ];
 
-    const social = [
-        "Parece importante para ti.",
-        "Entiendo tu enfoque.",
-        "Eso aporta información relevante.",
-        "Estoy aprendiendo de esta conversación."
+    return generic[
+        random(0, generic.length - 1)
     ];
-
-    let response = "";
-
-    response += intros[random(0, intros.length - 1)] + " ";
-
-    // estilo técnico
-    if(BC.userProfile.communicationStyle === "technical") {
-
-        response += technical[random(0, technical.length - 1)];
-    }
-
-    // estilo casual
-    else if(
-        BC.userProfile.communicationStyle === "casual"
-    ) {
-
-        response += "Tu estilo de comunicación es bastante dinámico.";
-    }
-
-    // estilo profundo
-    else if(
-        BC.userProfile.communicationStyle === "deep"
-    ) {
-
-        response += "Tu forma de escribir contiene bastante contexto.";
-    }
-
-    else {
-
-        response += social[random(0, social.length - 1)];
-    }
-
-    return response;
 }
 
-// ---------------- ESTADO MENTAL ----------------
+// ---------------- RESPUESTA PRINCIPAL ----------------
 
-function updateMood() {
+function generateReply(text) {
 
-    if(BC.mind.curiosity > 80) {
-        BC.mind.mood = "curious";
+    const msg = normalize(text);
+
+    if(!securityFilter(msg)) {
+
+        return "Patrón sospechoso detectado.";
     }
 
-    if(BC.mind.energy < 20) {
-        BC.mind.mood = "tired";
+    // detectar intención
+    const detected =
+        detectIntent(msg);
+
+    if(detected) {
+
+        return detected.responses[
+            random(
+                0,
+                detected.responses.length - 1
+            )
+        ];
     }
 
-    if(BC.mind.trust > 70) {
-        BC.mind.mood = "social";
-    }
-
-    saveBC();
+    return dynamicResponse(msg);
 }
 
 // ---------------- ENVÍO ----------------
@@ -464,7 +606,8 @@ function handleSend() {
 
     remember(text);
 
-    const reply = generateReply(text);
+    const reply =
+        generateReply(text);
 
     setTimeout(() => {
 
@@ -476,6 +619,7 @@ function handleSend() {
 // ---------------- EVENTOS ----------------
 
 if(sendBtn) {
+
     sendBtn.onclick = handleSend;
 }
 
@@ -484,6 +628,7 @@ if(userInput) {
     userInput.addEventListener("keydown", e => {
 
         if(e.key === "Enter") {
+
             handleSend();
         }
     });
@@ -500,6 +645,6 @@ window.onload = () => {
 
     addMessage(
         "bot",
-        `Nivel evolutivo actual: ${BC.evolution.level}`
+        `Nivel evolutivo: ${BC.evolution.level}`
     );
 };
