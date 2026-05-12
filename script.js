@@ -1,241 +1,330 @@
-﻿// ===================== ESTADO GLOBAL =====================
+﻿// ==============================
+// B.C CORE SYSTEM v1
+// Proyecto Black
+// ==============================
+
+// ---------- ELEMENTOS ----------
 const messagesDiv = document.getElementById("messages");
 const userInput = document.getElementById("userInput");
 const sendBtn = document.getElementById("sendBtn");
 
-// Carga de Datos de Usuario y Cuentas
-let allAccounts = JSON.parse(localStorage.getItem("allAccounts")) || {};
-let currentUserId = localStorage.getItem("currentUserId") || null;
+// ---------- BASE COGNITIVA ----------
+let BC = JSON.parse(localStorage.getItem("BC_CORE")) || {
 
-// Carga de Memoria y Perfil actual
-let chatHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
-let learnedMemory = JSON.parse(localStorage.getItem("learnedMemory")) || {};
-let userProfile = JSON.parse(localStorage.getItem("userProfile")) || { name: "Invitado", id: "" };
+    personality: {
+        seriousness: 60,
+        humor: 20,
+        curiosity: 80,
+        adaptation: 1
+    },
 
-// Variables de Control para Aprendizaje
-let isTeaching = false;
-let lastUnknownWord = "";
+    evolution: {
+        level: 1,
+        experience: 0,
+        interactions: 0
+    },
 
-// ===================== FUNCIONES DE CUENTA (ID 10 DÍGITOS) =====================
+    immunity: {
+        blockedPatterns: [
+            "aaaaaa",
+            "spam",
+            "hack",
+            "null",
+            "undefined"
+        ]
+    },
 
-function generateId() {
-    return Math.floor(1000000000 + Math.random() * 9000000000).toString();
+    userProfile: {
+        favoriteTopics: {},
+        commonWords: {},
+        emotionalProfile: {
+            aggressive: 0,
+            calm: 0,
+            curious: 0
+        }
+    },
+
+    memory: [],
+
+    successfulResponses: {}
+};
+
+// ---------- GUARDADO ----------
+function saveBC() {
+    localStorage.setItem("BC_CORE", JSON.stringify(BC));
 }
 
-function saveProfile() {
-    const name = document.getElementById("userName").value.trim();
-    
-    // Validación: Solo letras, entre 2 y 12 caracteres
-    if (!/^[a-zA-ZñÑáéíóúÁÉÍÓÚ\s]{2,12}$/.test(name)) {
-        alert("ERROR: El nombre debe tener entre 2 y 12 letras (sin números).");
-        return;
-    }
+// ---------- MENSAJES ----------
+function addMessage(sender, text) {
 
-    // Generar ID si es un usuario nuevo
-    if (!currentUserId) {
-        currentUserId = generateId();
-        localStorage.setItem("currentUserId", currentUserId);
-    }
-
-    userProfile = {
-        name: name,
-        age: document.getElementById("userAge").value,
-        gender: document.getElementById("userGender").value,
-        id: currentUserId
-    };
-
-    // Guardar en el diccionario de cuentas global del dispositivo
-    allAccounts[currentUserId] = { profile: userProfile, memory: learnedMemory };
-    
-    localStorage.setItem("allAccounts", JSON.stringify(allAccounts));
-    localStorage.setItem("userProfile", JSON.stringify(userProfile));
-    
-    document.getElementById("userIdDisplay").innerText = currentUserId;
-    addMessage("bot", `¡Identidad vinculada con éxito! Tu ID es: ${currentUserId}. No lo pierdas.`);
-}
-
-function loginWithId() {
-    const idInput = document.getElementById("loginId").value.trim();
-    
-    if (allAccounts[idInput]) {
-        currentUserId = idInput;
-        localStorage.setItem("currentUserId", idInput);
-        
-        // Restaurar datos de esa cuenta específica
-        userProfile = allAccounts[idInput].profile;
-        learnedMemory = allAccounts[idInput].memory || {};
-        
-        localStorage.setItem("userProfile", JSON.stringify(userProfile));
-        localStorage.setItem("learnedMemory", JSON.stringify(learnedMemory));
-        
-        alert(`Sincronización completa. Bienvenido de nuevo, ${userProfile.name}`);
-        location.reload(); // Recargar para aplicar los datos restaurados
-    } else {
-        alert("El ID ingresado no existe en este dispositivo.");
-    }
-}
-
-// ===================== LÓGICA DEL CHAT =====================
-
-function addMessage(sender, text, save = true) {
-    if (!messagesDiv) return;
     const div = document.createElement("div");
+
     div.className = `message ${sender}`;
     div.textContent = text;
+
     messagesDiv.appendChild(div);
+
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    
-    if (save) {
-       if (chatHistory.length > 100) {
-  chatHistory.shift();
 }
-        localStorage.setItem("chatHistory", JSON.stringify(chatHistory));
+
+// ---------- NORMALIZAR ----------
+function normalize(text) {
+    return text
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[^\w\s]/g, "")
+        .trim();
+}
+
+// ---------- SEGURIDAD ----------
+function securityFilter(text) {
+
+    const msg = normalize(text);
+
+    return !BC.immunity.blockedPatterns.some(pattern =>
+        msg.includes(pattern)
+    );
+}
+
+// ---------- ANALISIS ----------
+function analyzeUser(text) {
+
+    const msg = normalize(text);
+
+    const words = msg.split(" ");
+
+    // Contador de palabras
+    words.forEach(word => {
+
+        if(word.length < 3) return;
+
+        BC.userProfile.commonWords[word] =
+            (BC.userProfile.commonWords[word] || 0) + 1;
+
+        BC.userProfile.favoriteTopics[word] =
+            (BC.userProfile.favoriteTopics[word] || 0) + 1;
+    });
+
+    // Detectar comportamiento
+    if(msg.includes("investigar") || msg.includes("crear")) {
+        BC.userProfile.emotionalProfile.curious += 1;
+    }
+
+    if(msg.includes("idiota") || msg.includes("callate")) {
+        BC.userProfile.emotionalProfile.aggressive += 1;
+    }
+
+    if(msg.includes("gracias") || msg.includes("bien")) {
+        BC.userProfile.emotionalProfile.calm += 1;
+    }
+
+    // Adaptación dinámica
+    adaptPersonality();
+
+    // Experiencia
+    BC.evolution.experience += 5;
+    BC.evolution.interactions++;
+
+    // Evolución automática
+    evolveSystem();
+
+    saveBC();
+}
+
+// ---------- EVOLUCIÓN ----------
+function evolveSystem() {
+
+    const exp = BC.evolution.experience;
+
+    const newLevel = Math.floor(exp / 100) + 1;
+
+    if(newLevel > BC.evolution.level) {
+
+        BC.evolution.level = newLevel;
+
+        addMessage(
+            "bot",
+            `B.C ha evolucionado al nivel ${newLevel}.`
+        );
+
+        // Mutación controlada
+        BC.personality.curiosity += random(-2, 3);
+        BC.personality.seriousness += random(-1, 2);
     }
 }
 
-function getReply(text) {
-    const msg = text.toLowerCase().trim();
+// ---------- ADAPTACIÓN ----------
+function adaptPersonality() {
 
-    // Modo Aprendizaje
-    if (isTeaching) {
-        learnedMemory[lastUnknownWord] = text;
-        isTeaching = false;
-        localStorage.setItem("learnedMemory", JSON.stringify(learnedMemory));
-        
-        // Actualizar la cuenta con la nueva memoria
-        if (currentUserId && allAccounts[currentUserId]) {
-            allAccounts[currentUserId].memory = learnedMemory;
-            localStorage.setItem("allAccounts", JSON.stringify(allAccounts));
+    const profile = BC.userProfile.emotionalProfile;
+
+    // Usuario curioso
+    if(profile.curious > 10) {
+        BC.personality.curiosity += 1;
+    }
+
+    // Usuario agresivo
+    if(profile.aggressive > 5) {
+        BC.personality.seriousness += 1;
+    }
+
+    // Usuario calmado
+    if(profile.calm > 5) {
+        BC.personality.humor += 1;
+    }
+
+    // Limites
+    BC.personality.seriousness =
+        clamp(BC.personality.seriousness, 0, 100);
+
+    BC.personality.humor =
+        clamp(BC.personality.humor, 0, 100);
+
+    BC.personality.curiosity =
+        clamp(BC.personality.curiosity, 0, 100);
+}
+
+// ---------- MEMORIA ----------
+function remember(text) {
+
+    BC.memory.push({
+        text,
+        timestamp: Date.now(),
+        relevance: 100
+    });
+
+    // Limite memoria
+    if(BC.memory.length > 50) {
+        BC.memory.shift();
+    }
+
+    // Degradación natural
+    BC.memory.forEach(memory => {
+        memory.relevance -= 0.2;
+    });
+
+    saveBC();
+}
+
+// ---------- RESPUESTAS ----------
+function generateReply(text) {
+
+    const msg = normalize(text);
+
+    // Seguridad
+    if(!securityFilter(msg)) {
+        return "Patrón sospechoso detectado.";
+    }
+
+    // Saludos
+    if(msg.includes("hola")) {
+
+        if(BC.personality.seriousness > 70) {
+            return "Sistema B.C operativo.";
         }
-        
-        return `Entendido. He guardado que "${lastUnknownWord}" significa: "${text}".`;
+
+        return "Hola. Núcleo cognitivo activo.";
     }
 
-    // Buscar en memoria aprendida
-    if (learnedMemory[msg]) return learnedMemory[msg];
+    // Identidad
+    if(msg.includes("quien eres")) {
+        return `Soy B.C, inteligencia central del Proyecto Black. Nivel evolutivo ${BC.evolution.level}.`;
+    }
 
-    // Respuestas predefinidas
-    if (msg.includes("hola")) return `Hola ${userProfile.name}, mis núcleos están listos para trabajar.`;
-    if (msg.includes("quien eres") || msg.includes("tu nombre")) return "Soy B.C (Black Chat), la IA central del Proyecto Black 9.0.";
+    // Evolución
+    if(msg.includes("evolucion")) {
+        return `Nivel actual: ${BC.evolution.level}. Interacciones procesadas: ${BC.evolution.interactions}.`;
+    }
 
-    // No sabe la respuesta -> Activar aprendizaje
-if (msg.startsWith("enseñar:")) {
-   isTeaching = true;
-   lastUnknownWord = extraerConcepto(msg);
-   return "Define la respuesta.";
+    // Temas favoritos detectados
+    const topWords = Object.entries(BC.userProfile.favoriteTopics)
+        .sort((a,b) => b[1] - a[1])
+        .slice(0,3)
+        .map(x => x[0]);
+
+    // Respuesta adaptativa
+    if(topWords.length > 0) {
+
+        return `He detectado interés frecuente en: ${topWords.join(", ")}.`;
+    }
+
+    // Respuesta dinámica básica
+    const responses = [
+
+        "Analizando información.",
+
+        "Procesando patrones del usuario.",
+
+        "Aprendiendo comportamiento humano.",
+
+        "Adaptando núcleo cognitivo.",
+
+        "Información registrada en memoria."
+    ];
+
+    return responses[random(0, responses.length - 1)];
 }
+
+// ---------- UTILIDADES ----------
+function random(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
 }
-function normalizar(texto) {
-  return texto
-    .toLowerCase()
-    .replace(/[^\w\s]/g, "")
-    .trim();
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
 }
+
+// ---------- ENVIO ----------
 function handleSend() {
+
     const text = userInput.value.trim();
-    if (!text) return;
+
+    if(!text) return;
 
     addMessage("user", text);
+
     userInput.value = "";
 
+    // Analizar usuario
+    analyzeUser(text);
+
+    // Recordar
+    remember(text);
+
+    // Generar respuesta
+    const reply = generateReply(text);
+
     setTimeout(() => {
-        const reply = getReply(text);
         addMessage("bot", reply);
-    }, 600);
+    }, 400);
 }
 
-// ===================== SISTEMA SOCIAL GLOBAL (ESTILO RED SOCIAL) =====================
-
-function loadSocialData() {
-    const globalLikes = localStorage.getItem("globalLikes") || 0;
-    const globalDislikes = localStorage.getItem("globalDislikes") || 0;
-    const globalComments = JSON.parse(localStorage.getItem("globalComments")) || [];
-
-    document.getElementById("likeCount").innerText = globalLikes;
-    document.getElementById("dislikeCount").innerText = globalDislikes;
-    
-    renderGlobalComments(globalComments);
+// ---------- EVENTOS ----------
+if(sendBtn) {
+    sendBtn.onclick = handleSend;
 }
 
-function like() {
-    let count = parseInt(localStorage.getItem("globalLikes") || 0);
-    count++;
-    localStorage.setItem("globalLikes", count);
-    document.getElementById("likeCount").innerText = count;
-}
+if(userInput) {
 
-function dislike() {
-    let count = parseInt(localStorage.getItem("globalDislikes") || 0);
-    count++;
-    localStorage.setItem("globalDislikes", count);
-    document.getElementById("dislikeCount").innerText = count;
-}
+    userInput.addEventListener("keydown", e => {
 
-function addComment() {
-    const input = document.getElementById("commentInput");
-    const text = input.value.trim();
-    if (!text) return;
-
-    // Si tiene cuenta usa su nombre, si no, es Anónimo
-    const author = (userProfile.name && userProfile.name !== "Invitado") ? userProfile.name : "Anónimo";
-    const globalComments = JSON.parse(localStorage.getItem("globalComments")) || [];
-
-    const newComment = {
-        user: author,
-        text: text,
-        date: new Date().toLocaleTimeString()
-    };
-
-    globalComments.push(newComment);
-    localStorage.setItem("globalComments", JSON.stringify(globalComments));
-    
-    input.value = "";
-    renderGlobalComments(globalComments);
-}
-
-function renderGlobalComments(commentsArray) {
-    const list = document.getElementById("comments-list");
-    if (!list) return;
-
-    list.innerHTML = "";
-    // Invertir para que el comentario más nuevo salga primero
-    commentsArray.slice().reverse().forEach(c => {
-        const d = document.createElement("div");
-        d.style.marginBottom = "10px";
-        d.style.padding = "5px";
-        d.style.borderBottom = "1px solid #1e293b";
-        d.innerHTML = `<span style="color:#0ea5e9; font-weight:bold;">@${c.user}</span>: <span style="color:#cbd5e1;">${c.text}</span>`;
-        list.appendChild(d);
+        if(e.key === "Enter") {
+            handleSend();
+        }
     });
 }
 
-// ===================== INICIALIZACIÓN =====================
-
-function clearMemory() {
-    if(confirm("¿Estás seguro? Se borrarán todos tus datos de este dispositivo.")) {
-        localStorage.clear();
-        location.reload();
-    }
-}
-
+// ---------- INICIO ----------
 window.onload = () => {
-    // Cargar historial de chat
-    chatHistory.forEach(m => addMessage(m.sender, m.text, false));
-    
-    // Cargar datos sociales
-    loadSocialData();
 
-    // Mostrar ID y Nombre si ya está logueado
-    if (currentUserId && allAccounts[currentUserId]) {
-        document.getElementById("userIdDisplay").innerText = currentUserId;
-        document.getElementById("userName").value = userProfile.name;
-    }
+    addMessage(
+        "bot",
+        "B.C CORE ONLINE."
+    );
+
+    addMessage(
+        "bot",
+        `Nivel evolutivo: ${BC.evolution.level}`
+    );
 };
-
-// Eventos de botones y teclado
-if (sendBtn) sendBtn.onclick = handleSend;
-if (userInput) {
-    userInput.onkeydown = (e) => {
-        if (e.key === "Enter") handleSend();
-    };
-}
